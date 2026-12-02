@@ -7,6 +7,7 @@ import {
     getDoc,
     doc,
     updateDoc,
+    deleteDoc,
     query,
     where,
     serverTimestamp
@@ -55,6 +56,13 @@ function formatDate(timestamp) {
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
 }
 
+// Convert a Firestore timestamp (or date) to milliseconds for sorting.
+function timestampValue(timestamp) {
+    if (!timestamp) return 0;
+    const date = typeof timestamp.toDate === "function" ? timestamp.toDate() : new Date(timestamp);
+    return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+}
+
 // CREATE DECISION PAGE -------------------------------------------------------
 const decisionForm = byId("decisionForm");
 
@@ -76,6 +84,15 @@ if (decisionForm) {
     const expectedOutcome = byId("expectedOutcome");
 
     let optionNumber = 0;
+    const editId = new URLSearchParams(window.location.search).get("id");
+    let existingDecision = null;
+
+    if (editId) {
+        const pageHeading = document.querySelector(".decision-container h1");
+        if (pageHeading) pageHeading.textContent = "Edit Decision";
+        saveButton.textContent = "Save Changes";
+        continueButton.textContent = "Continue Editing Options";
+    }
 
     decisionForm.addEventListener("submit", event => event.preventDefault());
 
@@ -192,6 +209,55 @@ if (decisionForm) {
         return "";
     }
 
+    // When an id is supplied, load the current user's decision into the form.
+    if (editId) {
+        onAuthStateChanged(auth, async user => {
+            if (!user) return;
+            try {
+                const snapshot = await getDoc(doc(db, "decisions", editId));
+                if (!snapshot.exists()) {
+                    showMessage(saveMessage, "This decision could not be found.", "error");
+                    return;
+                }
+                existingDecision = snapshot.data();
+                if (existingDecision.userId !== user.uid) {
+                    showMessage(saveMessage, "You do not have permission to edit this decision.", "error");
+                    existingDecision = null;
+                    return;
+                }
+
+                title.value = existingDecision.title || "";
+                description.value = existingDecision.description || "";
+                category.value = existingDecision.category || "";
+                decisionReason.value = existingDecision.decisionReason || "";
+                initialThoughts.value = existingDecision.initialThoughts || "";
+                expectedOutcome.value = existingDecision.expectedOutcome || "";
+
+                optionsList.replaceChildren();
+                optionNumber = 0;
+                const savedOptions = optionDetailsFromDecision(existingDecision);
+                savedOptions.forEach(savedOption => {
+                    createOptionRow();
+                    const row = optionsList.lastElementChild;
+                    row.querySelector(".option-input").value = savedOption.name || "";
+                    row.querySelector(".pros-input").value = (savedOption.pros || []).join("\n");
+                    row.querySelector(".cons-input").value = (savedOption.cons || []).join("\n");
+                    if (savedOption.name === existingDecision.selectedOption) {
+                        const radio = row.querySelector('input[name="finalOption"]');
+                        if (radio) radio.checked = true;
+                    }
+                });
+
+                optionsSection.hidden = false;
+                continueButton.hidden = true;
+                showMessage(saveMessage, "Decision loaded. Make your changes, preview, then save.");
+            } catch (error) {
+                console.error("Error loading decision for editing:", error);
+                showMessage(saveMessage, `Unable to load this decision: ${error.message || "Please try again."}`, "error");
+            }
+        });
+    }
+
     continueButton.addEventListener("click", () => {
         const error = validateDecisionIntro();
         if (error) {
@@ -287,7 +353,7 @@ if (decisionForm) {
         showMessage(saveMessage, "Saving decision...");
 
         try {
-            await addDoc(collection(db, "decisions"), {
+            const decisionData = {
                 title: text(title.value),
                 description: text(description.value),
                 category: category.value,
@@ -297,12 +363,27 @@ if (decisionForm) {
                 options: details.map(option => option.name),
                 optionDetails: details.map(({ name, pros, cons }) => ({ name, pros, cons })),
                 selectedOption: selected.name,
-                userId: user.uid,
-                createdAt: serverTimestamp()
-            });
+                userId: user.uid
+            };
 
-            showMessage(saveMessage, "Decision saved successfully! You can review it from Past Decisions.", "success");
-            saveButton.hidden = true;
+            if (editId) {
+                if (!existingDecision || existingDecision.userId !== user.uid) {
+                    throw new Error("This decision is not available for editing.");
+                }
+                await updateDoc(doc(db, "decisions", editId), decisionData);
+                showMessage(saveMessage, "Decision updated successfully!", "success");
+                saveButton.hidden = true;
+                window.setTimeout(() => {
+                    window.location.href = `/decision-details.html?id=${encodeURIComponent(editId)}&updated=1`;
+                }, 700);
+            } else {
+                await addDoc(collection(db, "decisions"), {
+                    ...decisionData,
+                    createdAt: serverTimestamp()
+                });
+                showMessage(saveMessage, "Decision saved successfully! You can review it from Past Decisions.", "success");
+                saveButton.hidden = true;
+            }
         } catch (error) {
             console.error("Error saving decision:", error);
             showMessage(saveMessage, `Unable to save decision: ${error.message || "Please try again."}`, "error");
@@ -322,6 +403,12 @@ if (decisionsList) {
     const listMessage = byId("listMessage");
     let allDecisions = [];
     let selectedCategory = "all";
+
+    const pageParams = new URLSearchParams(window.location.search);
+    if (pageParams.get("deleted") === "1") {
+        showMessage(listMessage, "Decision deleted successfully.", "success");
+        window.history.replaceState({}, "", window.location.pathname);
+    }
 
     function renderPatterns(decisions) {
         const total = decisions.length;
@@ -387,8 +474,21 @@ if (decisionsList) {
         const visible = allDecisions.filter(item => matchesSearch(item, search, selectedCategory));
         decisionsList.replaceChildren();
 
-        if (emptyState) emptyState.hidden = visible.length !== 0;
-        showMessage(listMessage, visible.length ? `${visible.length} decision(s) found.` : "");
+        if (emptyState) {
+            emptyState.hidden = visible.length !== 0;
+            const emptyHeading = emptyState.querySelector("h2");
+            const emptyDescription = emptyState.querySelector("p");
+            const hasAnyDecisions = allDecisions.length > 0;
+            if (emptyHeading) emptyHeading.textContent = hasAnyDecisions ? "No Matching Decisions" : "No Decisions Yet";
+            if (emptyDescription) {
+                emptyDescription.textContent = hasAnyDecisions
+                    ? "No decisions match your current search or category filter. Try changing your search or selecting All."
+                    : "Your saved decisions will appear here. Create your first decision to start tracking your choices and learning from outcomes.";
+            }
+        }
+        showMessage(listMessage, visible.length
+            ? `${visible.length} decision(s) found.`
+            : (allDecisions.length ? "No decisions match the current filters." : "You have not saved any decisions yet."));
 
         visible.forEach(item => {
             const data = item.data;
@@ -453,6 +553,7 @@ if (decisionsList) {
         try {
             const saved = await getDocs(query(collection(db, "decisions"), where("userId", "==", user.uid)));
             allDecisions = saved.docs.map(savedDoc => ({ id: savedDoc.id, data: savedDoc.data() }));
+            allDecisions.sort((a, b) => timestampValue(b.data.createdAt) - timestampValue(a.data.createdAt));
             renderPatterns(allDecisions);
             renderDecisions();
         } catch (error) {
@@ -476,6 +577,10 @@ if (detailCard) {
     const saveReviewButton = byId("saveReviewButton");
     const decisionId = new URLSearchParams(window.location.search).get("id");
     let loadedDecision = null;
+
+    if (new URLSearchParams(window.location.search).get("updated") === "1") {
+        showMessage(detailMessage, "Decision updated successfully.", "success");
+    }
 
     function renderDetail(data) {
         detailCard.replaceChildren();
@@ -568,6 +673,39 @@ if (detailCard) {
             showMessage(detailMessage, `Unable to load this decision: ${error.message || "Please try again."}`, "error");
         }
     });
+
+    const editDecisionButton = byId("editDecisionButton");
+    const deleteDecisionButton = byId("deleteDecisionButton");
+
+    if (editDecisionButton) {
+        editDecisionButton.addEventListener("click", () => {
+            if (!loadedDecision || !decisionId) return;
+            window.location.href = `/create-decision.html?id=${encodeURIComponent(decisionId)}`;
+        });
+    }
+
+    if (deleteDecisionButton) {
+        deleteDecisionButton.addEventListener("click", async () => {
+            const user = auth.currentUser;
+            if (!user || !loadedDecision || loadedDecision.userId !== user.uid || !decisionId) {
+                showMessage(detailMessage, "You do not have permission to delete this decision.", "error");
+                return;
+            }
+            const confirmed = window.confirm("Are you sure you want to delete this decision? This action cannot be undone.");
+            if (!confirmed) return;
+
+            deleteDecisionButton.disabled = true;
+            showMessage(detailMessage, "Deleting decision...");
+            try {
+                await deleteDoc(doc(db, "decisions", decisionId));
+                window.location.href = "/past-decisions.html?deleted=1";
+            } catch (error) {
+                console.error("Error deleting decision:", error);
+                showMessage(detailMessage, `Unable to delete decision: ${error.message || "Please try again."}`, "error");
+                deleteDecisionButton.disabled = false;
+            }
+        });
+    }
 
     reviewForm.addEventListener("submit", async event => {
         event.preventDefault();

@@ -94,3 +94,48 @@
         padding: 40px 20px;
     }
 }
+
+
+/* Sprint 5 - decision management actions */
+.decision-management-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 18px 0 28px;
+}
+
+.decision-management-actions .form-button {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.secondary-action {
+    background-color: #475467;
+}
+
+.secondary-action:hover {
+    background-color: #344054;
+}
+
+.danger-action {
+    background-color: #b42318;
+}
+
+.danger-action:hover {
+    background-color: #912018;
+}
+
+.form-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+    .decision-management-actions {
+        flex-direction: column;
+    }
+
+    .decision-management-actions .form-button {
+        width: 100%;
+    }
+}
