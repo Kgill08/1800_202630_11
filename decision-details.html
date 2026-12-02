@@ -10,14 +10,19 @@
     <script type="module" src="/src/main.js"></script>
     <script type="module" src="/src/auth.js"></script>
     <script type="module" src="/src/auth-guard.js"></script>
+    <script type="module" src="/src/navigation.js"></script>
+    <link rel="stylesheet" href="/styles/responsive.css">
 </head>
 
 <body>
     <header class="navbar">
         <a href="/index.html" class="logo">DecisionLog</a>
         <nav class="nav-links" aria-label="Main navigation">
-            <a href="/index.html">Home</a>
-            <a href="/past-decisions.html">Past Decisions</a>
+            <a href="/index.html" id="homeNavLink">Home</a>
+            <a href="/past-decisions.html" id="pastDecisionsLink" hidden>Past Decisions</a>
+            <a href="/create-decision.html" id="createDecisionLink">Create Decision</a>
+            <a href="/login.html" id="loginLink">Log In</a>
+            <a href="/signup.html" id="signupLink">Sign Up</a>
             <button type="button" id="logoutButton" class="logout-button" hidden>Log Out</button>
         </nav>
     </header>
@@ -26,6 +31,10 @@
         <a class="back-link" href="/past-decisions.html">← Back to Past Decisions</a>
         <p id="detailMessage" class="status-message" aria-live="polite"></p>
         <article id="decisionDetailCard" class="detail-card" hidden></article>
+        <div class="decision-management-actions" aria-label="Manage this decision">
+            <button type="button" id="editDecisionButton" class="form-button secondary-action">Edit Decision</button>
+            <button type="button" id="deleteDecisionButton" class="form-button danger-action">Delete Decision</button>
+        </div>
 
         <section id="reviewSection" class="review-panel" hidden>
             <h2>Review This Decision</h2>
