@@ -70,11 +70,6 @@ async function createUserProfile(user) {
             email: user.email,
             createdAt: serverTimestamp()
         });
-
-        console.log("User profile created in Firestore.");
-
-    } else {
-        console.log("User profile already exists.");
     }
 }
 
@@ -115,7 +110,6 @@ if (signupForm) {
                 return;
             }
 
-            console.log("Account created successfully.");
             window.location.href = "/index.html";
 
         } catch (error) {
@@ -158,7 +152,6 @@ if (loginForm) {
                 return;
             }
 
-            console.log("Logged in successfully.");
             window.location.href = "/index.html";
 
         } catch (error) {
@@ -178,7 +171,6 @@ if (logoutButton) {
         try {
             await signOut(auth);
 
-            console.log("Logged out successfully.");
             window.location.href = "/index.html";
 
         } catch (error) {
@@ -187,54 +179,3 @@ if (logoutButton) {
         }
     });
 }
-
-// Update Navigation Based on Login Status
-onAuthStateChanged(auth, function(user) {
-
-    const loginLink = document.getElementById("loginLink");
-    const signupLink = document.getElementById("signupLink");
-    const accountStatus = document.getElementById("accountStatus");
-
-    // Show or Hide Login and Signup
-    if (loginLink) {
-        loginLink.hidden = Boolean(user);
-    }
-
-    if (signupLink) {
-        signupLink.hidden = Boolean(user);
-    }
-
-    // Show or Hide Logout
-    if (logoutButton) {
-        logoutButton.hidden = !user;
-    }
-
-    // Display User Email
-    if (accountStatus) {
-        accountStatus.hidden = !user;
-
-        accountStatus.textContent = user
-            ? `Signed in as ${user.email}`
-            : "";
-    }
-
-    // Set Decision Page Destination
-    const destination = user
-        ? "/create-decision.html"
-        : "/login.html";
-
-    // Update Decision Buttons
-    const decisionButtons = [
-        "getStartedLink",
-        "createDecisionLink",
-        "createDecisionButton"
-    ];
-
-    decisionButtons.forEach(function(buttonId) {
-        const button = document.getElementById(buttonId);
-
-        if (button) {
-            button.href = destination;
-        }
-    });
-});
