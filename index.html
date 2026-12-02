@@ -13,6 +13,8 @@
     <!-- JavaScript -->
     <script type="module" src="/src/main.js"></script>
     <script type="module" src="/src/auth.js"></script>
+    <script type="module" src="/src/navigation.js"></script>
+    <link rel="stylesheet" href="/styles/responsive.css">
 </head>
 
 <body>
@@ -20,22 +22,13 @@
     <!-- Developer 1 - Mohid: Navigation Bar -->
     <header class="navbar">
         <a href="/index.html" class="logo">DecisionLog</a>
-
         <nav class="nav-links" aria-label="Main navigation">
-            <a href="/index.html">Home</a>
-            <a href="/past-decisions.html">Past Decisions</a>
-            <a href="/login.html" id="createDecisionLink">
-                Create Decision
-            </a>
-
-            <!-- Login and Signup Links -->
+            <a href="/index.html" id="homeNavLink">Home</a>
+            <a href="/past-decisions.html" id="pastDecisionsLink" hidden>Past Decisions</a>
+            <a href="/create-decision.html" id="createDecisionLink">Create Decision</a>
             <a href="/login.html" id="loginLink">Log In</a>
             <a href="/signup.html" id="signupLink">Sign Up</a>
-
-            <!-- Logout Button -->
-            <button type="button" id="logoutButton" class="logout-button" hidden>
-                Log Out
-            </button>
+            <button type="button" id="logoutButton" class="logout-button" hidden>Log Out</button>
         </nav>
     </header>
 

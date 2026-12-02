@@ -16,6 +16,4 @@ onAuthStateChanged(auth, function(user) {
     if (protectedContent) {
         protectedContent.hidden = false;
     }
-
-    console.log("User authenticated:", user.email);
 });
